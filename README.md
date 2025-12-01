@@ -1,97 +1,119 @@
-This is a new [**React Native**](https://reactnative.dev) project, bootstrapped using [`@react-native-community/cli`](https://github.com/react-native-community/cli).
+# HabitTracker
 
-# Getting Started
+A React Native habit tracking application built with feature-first architecture, comprehensive testing, and modern development practices.
 
-> **Note**: Make sure you have completed the [Set Up Your Environment](https://reactnative.dev/docs/set-up-your-environment) guide before proceeding.
+## Features
 
-## Step 1: Start Metro
+- 📱 **Onboarding Flow**: 6-screen guided setup for new users
+- 🎯 **Habit Tracking**: Create, track, and maintain daily habits
+- 😊 **Mood Logging**: Track your mood and see patterns over time
+- 🔔 **Smart Reminders**: Get notified at the perfect time
+- 💾 **Fast Storage**: MMKV for lightning-fast local persistence
+- ✅ **Comprehensive Testing**: Unit, integration, and E2E tests
 
-First, you will need to run **Metro**, the JavaScript build tool for React Native.
+## Tech Stack
 
-To start the Metro dev server, run the following command from the root of your React Native project:
+- **React Native 0.82.1**
+- **TypeScript** with strict mode
+- **React Navigation** for routing
+- **Zustand** for state management
+- **MMKV** for storage
+- **Notifee** for notifications
+- **Jest** + **Testing Library** for testing
+- **Maestro** for E2E testing
 
-```sh
-# Using npm
-npm start
+## Getting Started
 
-# OR using Yarn
-yarn start
+### Prerequisites
+
+- Node.js >= 20
+- Yarn
+- Xcode (for iOS)
+- Android Studio (for Android)
+
+### Installation
+
+```bash
+# Install dependencies
+yarn install
+
+# iOS only - install pods
+cd ios && pod install && cd ..
 ```
 
-## Step 2: Build and run your app
+### Running the App
 
-With Metro running, open a new terminal window/pane from the root of your React Native project, and use one of the following commands to build and run your Android or iOS app:
+```bash
+# Start Metro bundler
+yarn start
 
-### Android
+# Run on iOS
+yarn ios
 
-```sh
-# Using npm
-npm run android
-
-# OR using Yarn
+# Run on Android
 yarn android
 ```
 
-### iOS
+## Testing
 
-For iOS, remember to install CocoaPods dependencies (this only needs to be run on first clone or after updating native deps).
+```bash
+# Run all tests
+yarn test
 
-The first time you create a new project, run the Ruby bundler to install CocoaPods itself:
+# Run tests with coverage
+yarn test:coverage
 
-```sh
-bundle install
+# Run tests in watch mode
+yarn test:watch
+
+# Run E2E tests (requires Maestro CLI)
+maestro test .maestro/onboarding-happy-path.yaml
 ```
 
-Then, and every time you update your native dependencies, run:
+## Project Structure
 
-```sh
-bundle exec pod install
+```
+src/
+├── app/                 # App bootstrap and initialization
+├── features/            # Feature modules
+│   ├── onboarding/     # Onboarding flow
+│   ├── habits/         # Habit tracking
+│   └── mood/           # Mood logging
+├── common/             # Shared components and utilities
+│   ├── components/     # UI primitives (Button, Input, Card)
+│   └── styles/         # Design system tokens
+├── navigation/         # Navigation setup
+├── services/           # Core services (storage, notifications)
+└── state/              # Global state management
 ```
 
-For more information, please visit [CocoaPods Getting Started guide](https://guides.cocoapods.org/using/getting-started.html).
+## Architecture
 
-```sh
-# Using npm
-npm run ios
+This app follows a **feature-first architecture** where code is organized by feature/domain rather than technical layer. Each feature is self-contained with its own components, screens, hooks, services, and tests.
 
-# OR using Yarn
-yarn ios
-```
+Key principles:
+- **Single Responsibility**: Each module has one clear purpose
+- **Testability**: Pure functions and dependency injection
+- **Accessibility**: All interactive elements have proper labels
+- **Type Safety**: TypeScript with strict mode throughout
 
-If everything is set up correctly, you should see your new app running in the Android Emulator, iOS Simulator, or your connected device.
+## Testing Strategy
 
-This is one way to run your app — you can also build it directly from Android Studio or Xcode.
+### Unit Tests
+- Pure functions, utilities, and business logic
+- Services with mocked dependencies
+- State management hooks
 
-## Step 3: Modify your app
+### Integration Tests
+- Screen components with user interactions
+- Navigation flows
+- API integration with mocked services
 
-Now that you have successfully run the app, let's make changes!
+### E2E Tests (Maestro)
+- Complete user journeys
+- Onboarding flow
+- Habit creation and tracking
 
-Open `App.tsx` in your text editor of choice and make some changes. When you save, your app will automatically update and reflect these changes — this is powered by [Fast Refresh](https://reactnative.dev/docs/fast-refresh).
+## License
 
-When you want to forcefully reload, for example to reset the state of your app, you can perform a full reload:
-
-- **Android**: Press the <kbd>R</kbd> key twice or select **"Reload"** from the **Dev Menu**, accessed via <kbd>Ctrl</kbd> + <kbd>M</kbd> (Windows/Linux) or <kbd>Cmd ⌘</kbd> + <kbd>M</kbd> (macOS).
-- **iOS**: Press <kbd>R</kbd> in iOS Simulator.
-
-## Congratulations! :tada:
-
-You've successfully run and modified your React Native App. :partying_face:
-
-### Now what?
-
-- If you want to add this new React Native code to an existing application, check out the [Integration guide](https://reactnative.dev/docs/integration-with-existing-apps).
-- If you're curious to learn more about React Native, check out the [docs](https://reactnative.dev/docs/getting-started).
-
-# Troubleshooting
-
-If you're having issues getting the above steps to work, see the [Troubleshooting](https://reactnative.dev/docs/troubleshooting) page.
-
-# Learn More
-
-To learn more about React Native, take a look at the following resources:
-
-- [React Native Website](https://reactnative.dev) - learn more about React Native.
-- [Getting Started](https://reactnative.dev/docs/environment-setup) - an **overview** of React Native and how setup your environment.
-- [Learn the Basics](https://reactnative.dev/docs/getting-started) - a **guided tour** of the React Native **basics**.
-- [Blog](https://reactnative.dev/blog) - read the latest official React Native **Blog** posts.
-- [`@facebook/react-native`](https://github.com/facebook/react-native) - the Open Source; GitHub **repository** for React Native.
+MIT

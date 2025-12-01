@@ -1,0 +1,11 @@
+{
+    "id": "1",
+    "title": "Morning Meditation",
+    "emoji": "🧘",
+    "recurrence": {
+        "type": "daily"
+    },
+    "reminderTime": "08:00",
+    "createdAt": "2024-01-01T00:00:00.000Z",
+    "streak": 5
+}

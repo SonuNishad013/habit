@@ -1,0 +1,32 @@
+appId: com.habittracker
+---
+- launchApp
+- tapOn:
+    id: "welcome_get_started"
+- assertVisible:
+    text: "What should we call you?"
+- tapOn:
+    id: "name_skip"
+- assertVisible:
+    text: "Stay on Track"
+- tapOn:
+    id: "permission_skip"
+- assertVisible:
+    text: "Create Your First Habit"
+- inputText:
+    id: "first_habit_title"
+    text: "Meditate 10min"
+- tapOn:
+    id: "habit_recurrence_daily"
+- tapOn:
+    id: "habit_done"
+- assertVisible:
+    text: "How are you feeling?"
+- tapOn:
+    text: "Skip for Now"
+- assertVisible:
+    text: "You're All Set!"
+- tapOn:
+    id: "finish_start"
+- assertVisible:
+    text: "My Habits"
