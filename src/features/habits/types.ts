@@ -1,21 +1,23 @@
+export type Recurrence =
+    | { type: 'daily' }
+    | { type: 'weekly'; days: number[] } // 0=Sun
+    | { type: 'custom'; rule: string }; // reserved for future
+
 export interface Habit {
     id: string;
     title: string;
     emoji?: string;
-    recurrence: HabitRecurrence;
-    reminderTime?: string | null;
+    recurrence: Recurrence;
+    reminderTime?: string | null; // 'HH:mm'
+    startDate: string; // ISO
     createdAt: string;
-    streak: number;
-}
-
-export interface HabitRecurrence {
-    type: 'daily' | 'weekly' | 'custom';
-    days?: number[]; // 0-6, Sunday = 0
 }
 
 export interface HabitEntry {
     id: string;
     habitId: string;
-    completedAt: string;
+    date: string; // ISO 'yyyy-MM-dd'
+    status: 'completed' | 'skipped';
     note?: string;
+    createdAt: string;
 }

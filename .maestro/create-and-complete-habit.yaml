@@ -1,0 +1,51 @@
+appId: com.habittracker
+---
+# E2E Test: Create and Complete Habit
+
+- launchApp
+
+# Navigate to Habits tab (should be default)
+- assertVisible: "My Habits"
+
+# Verify empty state initially
+- assertVisible: "No habits for today"
+
+# Create a new habit
+- tapOn: "Create Habit" # Assuming there's a create button
+- assertVisible: "Habit Title"
+
+# Fill in habit details
+- tapOn: 
+    id: "habit_form_title"
+- inputText: "Morning Meditation"
+
+# Select emoji
+- tapOn:
+    id: "emoji_🧘"
+
+# Keep daily recurrence (default)
+- assertVisible: "Daily"
+
+# Set reminder time
+- tapOn:
+    id: "habit_form_reminder"
+- inputText: "07:00"
+
+# Submit
+- tapOn:
+    id: "habit_form_submit"
+
+# Verify habit appears in list
+- assertVisible: "Morning Meditation"
+- assertVisible: "🧘"
+- assertVisible: "0 days streak"
+
+# Complete the habit
+- tapOn:
+    id: "habits_list_screen_item_0_check_button"
+
+# Verify completion
+- assertVisible: "✓"
+
+# Verify streak updated
+- assertVisible: "1 day streak"

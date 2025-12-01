@@ -1,54 +1,76 @@
 import { storage } from '@services/storage';
 import { Habit, HabitEntry } from '../types';
 import { notificationsService } from '@services/notifications';
+import {
+    formatDateToISO,
+    getTodayISO,
+    isHabitActiveOnDate,
+} from './recurrenceHelpers';
+import { computeCurrentStreak, computeBestStreak } from './streakHelpers';
 
 const HABITS_KEY = 'habits';
 const ENTRIES_KEY = 'habit_entries';
 
 class HabitsServiceClass {
-    async createHabit(habit: Omit<Habit, 'id' | 'createdAt' | 'streak'>): Promise<Habit> {
+    /**
+     * Create a new habit
+     */
+    async createHabit(
+        input: Omit<Habit, 'id' | 'createdAt'>
+    ): Promise<Habit> {
         const habits = this.getHabits();
         const newHabit: Habit = {
-            ...habit,
+            ...input,
             id: Date.now().toString(),
             createdAt: new Date().toISOString(),
-            streak: 0,
         };
 
         habits.push(newHabit);
         storage.setObject(HABITS_KEY, habits);
 
         // Schedule notification if reminder time is set
-        if (habit.reminderTime) {
+        if (input.reminderTime) {
             await this.scheduleReminder(newHabit);
         }
 
         return newHabit;
     }
 
+    /**
+     * Get all habits
+     */
     getHabits(): Habit[] {
         return storage.getObject<Habit[]>(HABITS_KEY) || [];
     }
 
+    /**
+     * Get a single habit by ID
+     */
     getHabitById(id: string): Habit | undefined {
         const habits = this.getHabits();
         return habits.find(h => h.id === id);
     }
 
-    async updateHabit(id: string, updates: Partial<Habit>): Promise<Habit | undefined> {
+    /**
+     * Update a habit
+     */
+    async updateHabit(
+        id: string,
+        patch: Partial<Omit<Habit, 'id' | 'createdAt'>>
+    ): Promise<Habit | undefined> {
         const habits = this.getHabits();
         const index = habits.findIndex(h => h.id === id);
 
         if (index === -1) return undefined;
 
-        const updatedHabit = { ...habits[index], ...updates };
+        const updatedHabit = { ...habits[index], ...patch };
         habits[index] = updatedHabit;
         storage.setObject(HABITS_KEY, habits);
 
         // Update notification if reminder time changed
-        if (updates.reminderTime !== undefined) {
+        if (patch.reminderTime !== undefined) {
             await notificationsService.cancelNotification(`habit_${id}`);
-            if (updates.reminderTime) {
+            if (patch.reminderTime) {
                 await this.scheduleReminder(updatedHabit);
             }
         }
@@ -56,6 +78,9 @@ class HabitsServiceClass {
         return updatedHabit;
     }
 
+    /**
+     * Delete a habit and all associated entries
+     */
     async deleteHabit(id: string): Promise<void> {
         const habits = this.getHabits();
         const filtered = habits.filter(h => h.id !== id);
@@ -65,64 +90,181 @@ class HabitsServiceClass {
         await notificationsService.cancelNotification(`habit_${id}`);
 
         // Delete associated entries
-        const entries = this.getHabitEntries(id);
         const allEntries = storage.getObject<HabitEntry[]>(ENTRIES_KEY) || [];
         const filteredEntries = allEntries.filter(e => e.habitId !== id);
         storage.setObject(ENTRIES_KEY, filteredEntries);
     }
 
-    logHabitEntry(habitId: string, note?: string): HabitEntry {
-        const entries = storage.getObject<HabitEntry[]>(ENTRIES_KEY) || [];
+    /**
+     * Get today's habits with their completion status
+     * Returns habits that should be active today along with today's entry if it exists
+     */
+    async getTodaysHabits(
+        date?: string
+    ): Promise<Array<{ habit: Habit; entry?: HabitEntry }>> {
+        const targetDate = date || getTodayISO();
+        const habits = this.getHabits();
+        const allEntries = storage.getObject<HabitEntry[]>(ENTRIES_KEY) || [];
+
+        const todaysHabits = habits
+            .filter(habit =>
+                isHabitActiveOnDate(habit.recurrence, targetDate, habit.startDate)
+            )
+            .map(habit => {
+                const entry = allEntries.find(
+                    e => e.habitId === habit.id && e.date === targetDate
+                );
+                return { habit, entry };
+            });
+
+        return todaysHabits;
+    }
+
+    /**
+     * Mark a habit as complete for a specific date
+     * @param habitId - The habit ID
+     * @param date - The date to mark complete (defaults to today)
+     * @param note - Optional note
+     * @returns The created habit entry
+     */
+    async completeHabit(
+        habitId: string,
+        date?: string,
+        note?: string
+    ): Promise<HabitEntry> {
+        const targetDate = date || getTodayISO();
+        const habit = this.getHabitById(habitId);
+
+        if (!habit) {
+            throw new Error(`Habit with id ${habitId} not found`);
+        }
+
+        // Validate that the date is not in the future
+        const today = getTodayISO();
+        if (targetDate > today) {
+            throw new Error('Cannot complete habit for future date');
+        }
+
+        // Validate that the date is not more than 7 days in the past
+        const targetDateObj = new Date(targetDate);
+        const todayObj = new Date(today);
+        const daysDiff = Math.floor(
+            (todayObj.getTime() - targetDateObj.getTime()) / (1000 * 60 * 60 * 24)
+        );
+        if (daysDiff > 7) {
+            throw new Error('Cannot complete habit more than 7 days in the past');
+        }
+
+        // Check if already completed for this date
+        const allEntries = storage.getObject<HabitEntry[]>(ENTRIES_KEY) || [];
+        const existingEntry = allEntries.find(
+            e => e.habitId === habitId && e.date === targetDate
+        );
+
+        if (existingEntry) {
+            // Update existing entry
+            existingEntry.status = 'completed';
+            if (note !== undefined) {
+                existingEntry.note = note;
+            }
+            storage.setObject(ENTRIES_KEY, allEntries);
+            return existingEntry;
+        }
+
+        // Create new entry
         const newEntry: HabitEntry = {
-            id: Date.now().toString(),
+            id: `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
             habitId,
-            completedAt: new Date().toISOString(),
+            date: targetDate,
+            status: 'completed',
             note,
+            createdAt: new Date().toISOString(),
         };
 
-        entries.push(newEntry);
-        storage.setObject(ENTRIES_KEY, entries);
-
-        // Update streak
-        this.updateStreak(habitId);
+        allEntries.push(newEntry);
+        storage.setObject(ENTRIES_KEY, allEntries);
 
         return newEntry;
     }
 
+    /**
+     * Get all entries for a specific habit
+     */
     getHabitEntries(habitId: string): HabitEntry[] {
         const entries = storage.getObject<HabitEntry[]>(ENTRIES_KEY) || [];
         return entries.filter(e => e.habitId === habitId);
     }
 
-    private updateStreak(habitId: string): void {
+    /**
+     * Get streak information for a habit
+     * @returns Object with current and best streak counts
+     */
+    async getStreak(habitId: string): Promise<{ current: number; best: number }> {
         const habit = this.getHabitById(habitId);
-        if (!habit) return;
-
-        const entries = this.getHabitEntries(habitId);
-        const sortedEntries = entries.sort((a, b) =>
-            new Date(b.completedAt).getTime() - new Date(a.completedAt).getTime()
-        );
-
-        let streak = 0;
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-
-        for (const entry of sortedEntries) {
-            const entryDate = new Date(entry.completedAt);
-            entryDate.setHours(0, 0, 0, 0);
-
-            const daysDiff = Math.floor((today.getTime() - entryDate.getTime()) / (1000 * 60 * 60 * 24));
-
-            if (daysDiff === streak) {
-                streak++;
-            } else {
-                break;
-            }
+        if (!habit) {
+            throw new Error(`Habit with id ${habitId} not found`);
         }
 
-        this.updateHabit(habitId, { streak });
+        const entries = this.getHabitEntries(habitId);
+
+        const current = computeCurrentStreak(
+            entries,
+            habit.recurrence,
+            habit.startDate
+        );
+
+        const best = computeBestStreak(
+            entries,
+            habit.recurrence,
+            habit.startDate
+        );
+
+        return { current, best };
     }
 
+    /**
+     * Skip a habit for a specific date
+     */
+    async skipHabit(habitId: string, date?: string, note?: string): Promise<HabitEntry> {
+        const targetDate = date || getTodayISO();
+        const habit = this.getHabitById(habitId);
+
+        if (!habit) {
+            throw new Error(`Habit with id ${habitId} not found`);
+        }
+
+        const allEntries = storage.getObject<HabitEntry[]>(ENTRIES_KEY) || [];
+        const existingEntry = allEntries.find(
+            e => e.habitId === habitId && e.date === targetDate
+        );
+
+        if (existingEntry) {
+            existingEntry.status = 'skipped';
+            if (note !== undefined) {
+                existingEntry.note = note;
+            }
+            storage.setObject(ENTRIES_KEY, allEntries);
+            return existingEntry;
+        }
+
+        const newEntry: HabitEntry = {
+            id: `${Date.now()}_${Math.random().toString(36).substr(2, 9)}`,
+            habitId,
+            date: targetDate,
+            status: 'skipped',
+            note,
+            createdAt: new Date().toISOString(),
+        };
+
+        allEntries.push(newEntry);
+        storage.setObject(ENTRIES_KEY, allEntries);
+
+        return newEntry;
+    }
+
+    /**
+     * Schedule a reminder notification for a habit
+     */
     private async scheduleReminder(habit: Habit): Promise<void> {
         if (!habit.reminderTime) return;
 

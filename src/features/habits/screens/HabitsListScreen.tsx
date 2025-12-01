@@ -1,70 +1,70 @@
 import React from 'react';
-import { View, Text, StyleSheet, FlatList, TouchableOpacity } from 'react-native';
-import { Card } from '@common/components';
-import { colors, spacing, typography, borderRadius } from '@common/styles/theme';
-import { HabitsService } from '../services/HabitsService';
+import { View, StyleSheet, Alert, TouchableOpacity, Text } from 'react-native';
+import { colors } from '@common/styles/theme';
+import { HabitList } from '../components/HabitList';
+import { useHabitList } from '../hooks/useHabitList';
+import { useHabitActions } from '../hooks/useHabitActions';
 import { Habit } from '../types';
 
+import { useNavigation } from '@react-navigation/native';
+import { StackNavigationProp } from '@react-navigation/stack';
+import { RootStackParamList } from '@navigation/types';
+import { Button } from '@common/components';
+
+type NavigationProp = StackNavigationProp<RootStackParamList>;
+
 export const HabitsListScreen: React.FC = () => {
-    const [habits, setHabits] = React.useState<Habit[]>([]);
+    const navigation = useNavigation<NavigationProp>();
+    const { habits, loading, error, refresh } = useHabitList();
+    const { completeHabit, loading: actionLoading } = useHabitActions(refresh);
+
+    const handleComplete = async (habitId: string) => {
+        const result = await completeHabit(habitId);
+        if (!result) {
+            Alert.alert('Error', 'Failed to complete habit');
+        }
+    };
+
+    const handleHabitPress = (habit: Habit) => {
+        navigation.navigate('HabitDetail', { habitId: habit.id });
+    };
+
+    const handleCreatePress = () => {
+        navigation.navigate('HabitCreate');
+    };
 
     React.useEffect(() => {
-        loadHabits();
-    }, []);
+        const unsubscribe = navigation.addListener('focus', () => {
+            refresh();
+        });
+        return unsubscribe;
+    }, [navigation, refresh]);
 
-    const loadHabits = () => {
-        const allHabits = HabitsService.getHabits();
-        setHabits(allHabits);
-    };
-
-    const handleCheckIn = (habitId: string) => {
-        HabitsService.logHabitEntry(habitId);
-        loadHabits(); // Reload to update streaks
-    };
-
-    const renderHabit = ({ item }: { item: Habit }) => (
-        <Card variant="elevated" style={styles.habitCard}>
-            <View style={styles.habitHeader}>
-                <View style={styles.habitInfo}>
-                    {item.emoji && <Text style={styles.emoji}>{item.emoji}</Text>}
-                    <View style={styles.habitText}>
-                        <Text style={styles.habitTitle}>{item.title}</Text>
-                        <Text style={styles.habitStreak}>
-                            🔥 {item.streak} day{item.streak !== 1 ? 's' : ''} streak
-                        </Text>
-                    </View>
-                </View>
-                <TouchableOpacity
-                    style={styles.checkButton}
-                    onPress={() => handleCheckIn(item.id)}
-                    accessibilityLabel={`Check in for ${item.title}`}
-                    testID={`habit_checkin_${item.id}`}
-                >
-                    <Text style={styles.checkButtonText}>✓</Text>
-                </TouchableOpacity>
-            </View>
-        </Card>
-    );
+    React.useEffect(() => {
+        if (error) {
+            Alert.alert('Error', error.message);
+        }
+    }, [error]);
 
     return (
         <View style={styles.container}>
-            {habits.length === 0 ? (
-                <View style={styles.emptyState}>
-                    <Text style={styles.emptyEmoji}>🎯</Text>
-                    <Text style={styles.emptyTitle}>No habits yet</Text>
-                    <Text style={styles.emptyText}>
-                        Create your first habit to get started!
-                    </Text>
-                </View>
-            ) : (
-                <FlatList
-                    data={habits}
-                    renderItem={renderHabit}
-                    keyExtractor={item => item.id}
-                    contentContainerStyle={styles.list}
-                    testID="habits_list"
-                />
-            )}
+            <HabitList
+                habits={habits}
+                onComplete={handleComplete}
+                onHabitPress={handleHabitPress}
+                loading={loading || actionLoading}
+                emptyMessage="No habits for today. Create your first habit!"
+                testID="habits_list_screen"
+            />
+            <View style={styles.fabContainer}>
+                <TouchableOpacity
+                    style={styles.fab}
+                    onPress={handleCreatePress}
+                    testID="create_habit_fab"
+                >
+                    <Text style={styles.fabText}>+</Text>
+                </TouchableOpacity>
+            </View>
         </View>
     );
 };
@@ -74,68 +74,30 @@ const styles = StyleSheet.create({
         flex: 1,
         backgroundColor: colors.background,
     },
-    list: {
-        padding: spacing.md,
+    fabContainer: {
+        position: 'absolute',
+        bottom: 24,
+        right: 24,
     },
-    habitCard: {
-        marginBottom: spacing.md,
-    },
-    habitHeader: {
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-    },
-    habitInfo: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        flex: 1,
-    },
-    emoji: {
-        fontSize: 32,
-        marginRight: spacing.md,
-    },
-    habitText: {
-        flex: 1,
-    },
-    habitTitle: {
-        ...typography.h3,
-        color: colors.text,
-        marginBottom: spacing.xs,
-    },
-    habitStreak: {
-        ...typography.bodySmall,
-        color: colors.textSecondary,
-    },
-    checkButton: {
-        width: 48,
-        height: 48,
-        borderRadius: borderRadius.full,
+    fab: {
+        width: 56,
+        height: 56,
+        borderRadius: 28,
         backgroundColor: colors.primary,
-        alignItems: 'center',
         justifyContent: 'center',
+        alignItems: 'center',
+        shadowColor: '#000',
+        shadowOffset: {
+            width: 0,
+            height: 2,
+        },
+        shadowOpacity: 0.25,
+        shadowRadius: 3.84,
+        elevation: 5,
     },
-    checkButtonText: {
-        fontSize: 24,
+    fabText: {
+        fontSize: 32,
         color: colors.background,
-    },
-    emptyState: {
-        flex: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: spacing.xl,
-    },
-    emptyEmoji: {
-        fontSize: 64,
-        marginBottom: spacing.lg,
-    },
-    emptyTitle: {
-        ...typography.h2,
-        color: colors.text,
-        marginBottom: spacing.sm,
-    },
-    emptyText: {
-        ...typography.body,
-        color: colors.textSecondary,
-        textAlign: 'center',
+        marginTop: -4, // Center the + vertically
     },
 });

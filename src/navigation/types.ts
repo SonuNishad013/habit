@@ -1,6 +1,9 @@
 export type RootStackParamList = {
     Onboarding: undefined;
     Main: undefined;
+    HabitCreate: undefined;
+    HabitEdit: { habitId: string };
+    HabitDetail: { habitId: string };
 };
 
 export type OnboardingStackParamList = {

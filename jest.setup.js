@@ -9,6 +9,15 @@ jest.mock('react-native-mmkv', () => ({
         clearAll: jest.fn(),
         getAllKeys: jest.fn(() => []),
     })),
+    createMMKV: jest.fn(() => ({
+        set: jest.fn(),
+        getString: jest.fn(),
+        getNumber: jest.fn(),
+        getBoolean: jest.fn(),
+        delete: jest.fn(),
+        clearAll: jest.fn(),
+        getAllKeys: jest.fn(() => []),
+    })),
 }));
 
 // Mock Notifee
